@@ -28,7 +28,7 @@ Se requiere completar el informe incluyendo las siguientes secciones:
 
 Se encargó la realización de un test de intrusión contra la máquina **Silver Platter (10.128.163.39)**. El objetivo era evaluar el sistema, identificar los servicios expuestos y explotar sus fallos, reportando los hallazgos.
 
-- **Silver Platter** — La web filtra el nombre de un usuario interno (`scr1ptkiddy`), cuya contraseña se obtuvo por **fuerza bruta** con un diccionario generado del propio sitio. El portal **Silverpeas** del puerto 8080 era vulnerable a un **bypass de autenticación** y a un **IDOR** en la lectura de mensajes, lo que expuso las credenciales SSH del usuario `tim` y permitió obtener la flag de usuario.
+- **Silver Platter** — La web filtra el nombre de un usuario interno (`scr1ptkiddy`), cuya contraseña se obtuvo por **fuerza bruta** con un diccionario generado del propio sitio. El portal **Silverpeas** del puerto 8080 era vulnerable a un **bypass de autenticación** y a un **IDOR** en la lectura de mensajes, lo que expuso las credenciales SSH del usuario `tim` y permitió obtener la flag de usuario. Mediante credenciales filtradas en los **logs del sistema** se accedió al usuario `tyler`, con permisos de `sudo` totales, lo que permitió **escalar a root** y obtener la flag de sistema.
 
 ### 2.1 Informe — Recomendaciones
 
@@ -36,6 +36,8 @@ Se encargó la realización de un test de intrusión contra la máquina **Silver
 - Implementar un **control de acceso por objeto**: validar que el usuario autenticado es el propietario del recurso (`id`) que solicita.
 - Aplicar **políticas de contraseñas robustas** y bloqueo por intentos fallidos para impedir la fuerza bruta.
 - No enviar credenciales (SSH, etc.) a través de la mensajería interna de la aplicación.
+- **No registrar contraseñas en los logs** del sistema y restringir su lectura; revisar los niveles de *logging* de PostgreSQL.
+- Aplicar el **mínimo privilegio** en `sudo`: evitar reglas `(ALL : ALL) ALL` para usuarios de servicio.
 
 ---
 
@@ -145,6 +147,45 @@ ssh tim@10.128.163.39
 
 ```
 user.txt → THM{f4k3_fl4g_us3r_s1lv3r_2026}
+```
+
+**Escalada de privilegios**
+
+**Vulnerabilidad explotada:** credenciales filtradas en logs + permisos de `sudo` totales
+**Sistema vulnerable:** 10.128.163.39 (usuarios `tim` → `tyler` → root)
+**Explicación de la vulnerabilidad:** la contraseña de PostgreSQL del usuario `tyler` queda registrada en claro en los *logs* del sistema, legibles por `tim`. El usuario `tyler` (que coincide con el fundador mencionado en la web) dispone de permisos `sudo` totales, por lo que, una vez autenticados como él, es inmediato convertirse en root.
+**Corrección de la vulnerabilidad:** no registrar credenciales en los logs, restringir su lectura y aplicar el principio de mínimo privilegio en la configuración de `sudo`.
+**Severidad:** Crítica
+
+Desde la sesión de `tim` se revisa `/etc/passwd` y se identifica el usuario `tyler`, que coincide con el fundador mencionado en la web:
+
+```bash
+cat /etc/passwd | grep -v nologin
+```
+
+![](<imagenes/silver_11_passwd.png>)
+
+Buscando el término `tyler` en los *logs* del sistema se encuentra su contraseña de PostgreSQL registrada en claro:
+
+```bash
+grep -ri 'tyler' /var/log 2>/dev/null
+```
+
+![](<imagenes/silver_12_grep_log.png>)
+
+Se cambia al usuario `tyler` con esa contraseña. Al comprobar sus permisos (`sudo -l`) se observa que puede ejecutar cualquier comando como root, por lo que con `sudo su` se obtiene una shell como **root** y la **flag de sistema** (`root.txt`):
+
+```bash
+su tyler
+sudo su
+```
+
+![](<imagenes/silver_13_root_flag.png>)
+
+**Prueba (flag):**
+
+```
+root.txt → THM{f4k3_fl4g_r00t_s1lv3r_2026}
 ```
 
 ### 3.4 Informe — Limpieza (House Cleaning)

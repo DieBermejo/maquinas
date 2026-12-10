@@ -28,7 +28,7 @@ Se requiere completar el informe incluyendo las siguientes secciones:
 
 Se encargó la realización de un test de intrusión contra la máquina **Expose (10.128.150.226)**. El objetivo era evaluar el sistema, identificar los servicios expuestos y explotar sus fallos, reportando los hallazgos.
 
-- **Expose** — Se identificó una aplicación web en el puerto 1337 (Apache). Un panel de administración oculto (`/admin101`) era vulnerable a **inyección SQL**, permitiendo extraer credenciales. A través de un panel con **Local File Inclusion (LFI)** se enumeró un usuario válido y, mediante una **subida de ficheros insegura** (filtro por tipo evadible), se obtuvo ejecución remota de código. Con las credenciales SSH expuestas se accedió al sistema y se consiguió la flag de usuario.
+- **Expose** — Se identificó una aplicación web en el puerto 1337 (Apache). Un panel de administración oculto (`/admin101`) era vulnerable a **inyección SQL**, permitiendo extraer credenciales. A través de un panel con **Local File Inclusion (LFI)** se enumeró un usuario válido y, mediante una **subida de ficheros insegura** (filtro por tipo evadible), se obtuvo ejecución remota de código. Con las credenciales SSH expuestas se accedió al sistema y se consiguió la flag de usuario. Finalmente, un binario `nano` con **bit SUID** permitió editar `/etc/shadow` y **escalar a root**, obteniendo la flag de sistema.
 
 ### 2.1 Informe — Recomendaciones
 
@@ -36,6 +36,7 @@ Se encargó la realización de un test de intrusión contra la máquina **Expose
 - **Validar el contenido real de los ficheros subidos** (no confiar en la extensión ni en el `Content-Type`) y almacenarlos fuera del *webroot* sin permisos de ejecución.
 - Eliminar la funcionalidad de inclusión de ficheros por parámetro (`file=`) o restringirla con una lista blanca.
 - No almacenar credenciales SSH en claro en ficheros de configuración accesibles por la aplicación web.
+- **Revisar los binarios con bit SUID**: `nano` nunca debe tener SUID, ya que permite editar cualquier fichero (incluido `/etc/shadow`) como root.
 
 ---
 
@@ -164,6 +165,52 @@ ssh zeamkish@10.128.150.226
 user.txt → THM{f4k3_fl4g_us3r_3xp0s3_2026}
 ```
 
+**Escalada de privilegios**
+
+**Vulnerabilidad explotada:** binario `/usr/bin/nano` con bit SUID
+**Sistema vulnerable:** 10.128.150.226 (usuario `zeamkish`)
+**Explicación de la vulnerabilidad:** `nano` tiene activado el bit SUID, por lo que se ejecuta con los privilegios de su propietario (root). Al poder abrir cualquier fichero como root, es posible editar `/etc/shadow` y sustituir el *hash* de la contraseña de root por uno controlado por el atacante.
+**Corrección de la vulnerabilidad:** retirar el bit SUID de `nano` (`chmod u-s /usr/bin/nano`) y auditar periódicamente los binarios SUID del sistema.
+**Severidad:** Crítica
+
+Se enumeran los binarios con bit SUID. Destaca `/usr/bin/nano`, que no debería tenerlo:
+
+```bash
+find / -perm -4000 -type f 2>/dev/null
+```
+
+![](<imagenes/expose_12_suid.png>)
+
+Se genera un *hash* de contraseña compatible con `/etc/shadow` usando `openssl`:
+
+```bash
+openssl passwd -1 -salt hack Pwned123!
+```
+
+![](<imagenes/expose_13_openssl.png>)
+
+Se abre `/etc/shadow` con `nano` (que, al ser SUID, se ejecuta como root) y se reemplaza el *hash* de la contraseña de root por el generado:
+
+```bash
+nano /etc/shadow
+```
+
+![](<imagenes/expose_14_nano_shadow.png>)
+
+Con la nueva contraseña se ejecuta `su root`, obteniendo una shell como **root** y la **flag de sistema** (`root.txt`):
+
+```bash
+su root
+```
+
+![](<imagenes/expose_15_root_flag.png>)
+
+**Prueba (flag):**
+
+```
+root.txt → THM{f4k3_fl4g_r00t_3xp0s3_2026}
+```
+
 ### 3.4 Informe — Limpieza (House Cleaning)
 
-Tras completar los objetivos, se eliminaron de la máquina los artefactos introducidos durante la prueba: la *webshell* PHP subida al formulario y cualquier fichero temporal utilizado durante la explotación, dejando el sistema en su estado original.
+Tras completar los objetivos, se eliminaron de la máquina los artefactos introducidos durante la prueba: la *webshell* PHP subida al formulario y cualquier fichero temporal utilizado durante la explotación. Se restauró el *hash* original de root en `/etc/shadow`, dejando el sistema en su estado original.
