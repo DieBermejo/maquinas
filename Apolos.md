@@ -12,7 +12,7 @@ Este informe recoge todos los pasos necesarios para comprometer con éxito la m�
 
 ### 1.2 Objetivo
 
-El objetivo de esta evaluación es realizar un test de intrusión contra el sistema objetivo, obteniendo acceso siguiendo un enfoque metódico, desde el reconocimiento inicial hasta la obtención de la flag de root.
+El objetivo de esta evaluación es realizar un test de intrusión contra el sistema objetivo, obteniendo acceso siguiendo un enfoque metódico, desde el reconocimiento inicial hasta la obtención de acceso como root.
 
 ### 1.3 Requisitos
 
@@ -20,7 +20,7 @@ Se requiere completar el informe incluyendo las siguientes secciones:
 
 - Resumen general de alto nivel y recomendaciones (no técnico).
 - Descripción de la metodología y de los pasos realizados.
-- Cada hallazgo acompañado de capturas, comandos, código de ejemplo y el fichero de prueba (`proof` / flags).
+- Cada hallazgo acompañado de capturas, comandos y código de ejemplo que evidencian la explotación.
 
 ---
 
@@ -28,7 +28,7 @@ Se requiere completar el informe incluyendo las siguientes secciones:
 
 Se encargó la realización de un test de intrusión contra la máquina **Apolos (172.17.0.2)**, un contenedor Docker. El objetivo era evaluar el sistema, identificar los servicios expuestos y explotar sus fallos, reportando los hallazgos.
 
-- **Apolos** — Tras registrar una cuenta en la tienda web, se identificó una **inyección SQL** en el buscador de productos, que permitió extraer la tabla de usuarios (hashes MD5). Al crackearlos se obtuvo la contraseña del administrador, con la que se accedió a un panel que permitía **subir ficheros `.phtml`**, logrando ejecución remota de código como `www-data`. Un segundo usuario del sistema (`luisillo_o`), con una contraseña distinta a la de la base de datos, se comprometió por **fuerza bruta**. Desde esa cuenta se leyó `/etc/shadow` y, al crackear el hash de root, se **escaló a root**, obteniendo la flag.
+- **Apolos** — Tras registrar una cuenta en la tienda web, se identificó una **inyección SQL** en el buscador de productos, que permitió extraer la tabla de usuarios (hashes MD5). Al crackearlos se obtuvo la contraseña del administrador, con la que se accedió a un panel que permitía **subir ficheros `.phtml`**, logrando ejecución remota de código como `www-data`. Un segundo usuario del sistema (`luisillo_o`), con una contraseña distinta a la de la base de datos, se comprometió por **fuerza bruta**. Desde esa cuenta se leyó `/etc/shadow` y, al crackear el hash de root, se **escaló a root**.
 
 ### 2.1 Informe — Recomendaciones
 
@@ -179,19 +179,13 @@ john --wordlist=/usr/share/wordlists/rockyou.txt shadow_root.hash
 
 ![](<imagenes/apolos_15_john_root.png>)
 
-Con la contraseña obtenida se ejecuta `su root`, obteniendo una shell como **root** y la **flag**:
+Con la contraseña obtenida se ejecuta `su root`, confirmando el acceso como **root** (`id`):
 
 ```bash
 su root
 ```
 
 ![](<imagenes/apolos_16_root_flag.png>)
-
-**Prueba (flag):**
-
-```
-root.txt → f4k3_fl4g_r00t_4p0l0s_2026
-```
 
 ### 3.4 Informe — Limpieza (House Cleaning)
 

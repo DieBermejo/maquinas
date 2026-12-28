@@ -12,7 +12,7 @@ Este informe recoge todos los pasos necesarios para comprometer con éxito la m�
 
 ### 1.2 Objetivo
 
-El objetivo de esta evaluación es realizar un test de intrusión contra el sistema objetivo, obteniendo acceso siguiendo un enfoque metódico, desde el reconocimiento inicial hasta la obtención de la flag de root.
+El objetivo de esta evaluación es realizar un test de intrusión contra el sistema objetivo, obteniendo acceso siguiendo un enfoque metódico, desde el reconocimiento inicial hasta la obtención de acceso como root.
 
 ### 1.3 Requisitos
 
@@ -20,7 +20,7 @@ Se requiere completar el informe incluyendo las siguientes secciones:
 
 - Resumen general de alto nivel y recomendaciones (no técnico).
 - Descripción de la metodología y de los pasos realizados.
-- Cada hallazgo acompañado de capturas, comandos, código de ejemplo y el fichero de prueba (`proof` / flags).
+- Cada hallazgo acompañado de capturas, comandos y código de ejemplo que evidencian la explotación.
 
 ---
 
@@ -28,7 +28,7 @@ Se requiere completar el informe incluyendo las siguientes secciones:
 
 Se encargó la realización de un test de intrusión contra la máquina **Injections (172.17.0.2)**, un contenedor Docker. El objetivo era evaluar el sistema, identificar los servicios expuestos y explotar sus fallos, reportando los hallazgos.
 
-- **Injections** — El panel de login del puerto 80 era vulnerable a un **bypass de autenticación por inyección SQL**, que dio acceso como el usuario `Dylan` y expuso su contraseña de sistema directamente en la página. Con ella se accedió por **SSH**, obteniendo la flag de usuario. El binario `/usr/bin/env`, con **bit SUID**, permitió escalar directamente a **root**.
+- **Injections** — El panel de login del puerto 80 era vulnerable a un **bypass de autenticación por inyección SQL**, que dio acceso como el usuario `Dylan` y expuso su contraseña de sistema directamente en la página. Con ella se accedió por **SSH** como usuario. El binario `/usr/bin/env`, con **bit SUID**, permitió escalar directamente a **root**.
 
 ### 2.1 Informe — Recomendaciones
 
@@ -98,19 +98,13 @@ Al acceder, la aplicación saluda con **"Bienvenido, Dylan"** y muestra lo que p
 
 ![](<imagenes/injections_05_bienvenido_dylan.png>)
 
-Con el usuario `dylan` y la contraseña obtenida se accede por **SSH**, consiguiendo la **flag de usuario** (`user.txt`):
+Con el usuario `dylan` y la contraseña obtenida se accede por **SSH**, confirmando el acceso como usuario del sistema:
 
 ```bash
 ssh dylan@172.17.0.2
 ```
 
 ![](<imagenes/injections_06_ssh_userflag.png>)
-
-**Prueba (flag de usuario):**
-
-```
-user.txt → f4k3_fl4g_us3r_1nj3ct10ns_2026
-```
 
 **Escalada de privilegios**
 
@@ -122,19 +116,13 @@ find / -perm -4000 -type f 2>/dev/null
 
 ![](<imagenes/injections_07_suid_env.png>)
 
-Al tener bit SUID, `env` puede invocar un intérprete heredando los privilegios de su propietario. Se obtiene una shell como **root** y se lee la **flag de sistema** (`root.txt`):
+Al tener bit SUID, `env` puede invocar un intérprete heredando los privilegios de su propietario. Se obtiene una shell con privilegios efectivos de **root** (`euid=0`):
 
 ```bash
 /usr/bin/env /bin/sh -p
 ```
 
 ![](<imagenes/injections_08_env_root_flag.png>)
-
-**Prueba (flag de root):**
-
-```
-root.txt → f4k3_fl4g_r00t_1nj3ct10ns_2026
-```
 
 ### 3.4 Informe — Limpieza (House Cleaning)
 
